@@ -264,7 +264,13 @@ void _ref_autoreleasepool_start(void);
 void _ref_autoreleasepool_end(void);
 void* _ref_retain(void* ref);
 void _ref_cleanup(void* ref);
-void* _ref_assign(void* variable, void* value);
+
+static inline void* _ref_assign(void* variable, void* value) {
+    void* old_value = *(void**) variable;
+    ref_release(old_value); // ref_release will handle NULL values gracefully
+    *(void**) variable = value;
+    return value;
+}
 
 #ifdef REF_IMPLEMENTATION
 
@@ -560,14 +566,6 @@ void _ref_cleanup(void* ref) {
         ref_release(*ref_ptr);
         *ref_ptr = NULL; // Avoid dangling pointer
     }
-}
-
-void* _ref_assign(void* variable, void* value) {
-    void* old_value = *(void**) variable;
-    REF_DEBUG_PRINT("Assigning new value %p to variable %p, old value: %p\n", value, variable, old_value);
-    ref_release(old_value); // ref_release will handle NULL values gracefully
-    *(void**) variable = value;
-    return value;
 }
 
 #endif
