@@ -179,6 +179,9 @@ void ref_release(void* ref);
  * The allocated memory is zero-initialized, and the reference count is set to 1.
  * @param size The size of the memory to allocate.
  * @return A pointer to the allocated memory.
+ * 
+ * If the requested size is 0, the function returns NULL.
+ * 
  * Example usage:
  * ```
  * int* ref = ref_malloc(sizeof(int));
@@ -192,6 +195,9 @@ void* ref_malloc(size_t size);
  * @param size The size of each element in the array.
  * @param n_elements The number of elements in the array.
  * @return A pointer to the allocated memory for the array.
+ * 
+ * If the requested size is 0 or the number of elements is 0, the function returns NULL.
+ * 
  * Example usage:
  * ```
  * int* ref_array = ref_calloc(5, sizeof(int));
@@ -207,6 +213,11 @@ void* ref_calloc(size_t size, size_t n_elements);
  * @param ptr The pointer to the memory block to be resized.
  * @param new_size The new size of the memory block.
  * @return A pointer to the resized memory block.
+ * 
+ * If `ptr` is NULL, the function behaves like `ref_malloc`.
+ * If `new_size` is 0, the function behaves like `ref_release` and returns NULL.
+ * If `ptr` was not allocated by `ref_malloc`, the function behaves like standard `realloc`.
+ * 
  * Example usage:
  * ```
  * int* ref = ref_malloc(sizeof(int) * 5);
@@ -474,11 +485,8 @@ static void _ref_remove_from_list(void* ref) {
 }
 
 void* _ref_retain(void* ref) {
-    if (!ref) {
-        return NULL; // If the reference is NULL, just return NULL
-    }
     if (!_ref_is_valid(ref)) {
-        return ref; // If the reference was not allocated by ref_malloc, just return it as is
+        return ref; // If the reference was not allocated by ref_malloc, just return it as is (it's probably foreign memory or NULL)
     }
     struct _refdata* refdata = (struct _refdata*) ref - 1;
     if (refdata && refdata->refcount) {
@@ -489,11 +497,8 @@ void* _ref_retain(void* ref) {
 }
 
 void ref_release(void* ref) {
-    if (!ref) {
-        return; // If the reference is NULL, do nothing
-    }
     if (!_ref_is_valid(ref)) {
-        return; // If the reference was not allocated by ref_malloc, do nothing
+        return; // If the reference was not allocated by ref_malloc, do nothing (it's probably foreign memory or NULL)
     }
     struct _refdata* refdata = (struct _refdata*) ref - 1;
     if (refdata && refdata->refcount) {
