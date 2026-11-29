@@ -208,8 +208,7 @@ void* ref_calloc(size_t size, size_t n_elements);
 /**
  * The `ref_realloc` function is used to resize a previously allocated reference-counted variable.
  * It changes the size of the memory block pointed to by `ptr` to `new_size` bytes.
- * If the new size is larger, the additional memory is uninitialized.
- * If the new size is smaller, the memory is truncated.
+ * If the new size is larger, the additional memory is zero-initialized. If the new size is smaller, the memory is truncated.
  * @param ptr The pointer to the memory block to be resized.
  * @param new_size The new size of the memory block.
  * @return A pointer to the resized memory block.
@@ -269,7 +268,7 @@ void* ref_realloc(void* ptr, size_t new_size);
  * );
  * ```
  */
-#define autoreleasepool(...) do { _ref_autoreleasepool_start(); __VA_ARGS__; _ref_autoreleasepool_end(); } while (0)
+#define ref_autoreleasepool(...) do { _ref_autoreleasepool_start(); __VA_ARGS__; _ref_autoreleasepool_end(); } while (0)
 
 void _ref_autoreleasepool_start(void);
 void _ref_autoreleasepool_end(void);
@@ -304,7 +303,6 @@ static inline void* _ref_assign(void* variable, void* value) {
 #include <pthread.h>
 #endif
 
-#ifdef REF_DEBUG
 #define REF_ASSERT(condition, message)                                         \
   do {                                                                         \
     if (!(condition)) {                                                        \
@@ -312,12 +310,13 @@ static inline void* _ref_assign(void* variable, void* value) {
       abort();                                                                 \
     }                                                                          \
   } while (0)
+
+#ifdef REF_DEBUG
 #define REF_DEBUG_PRINT(...)                                                   \
   do {                                                                         \
     fprintf(stderr, __VA_ARGS__);                                              \
   } while (0)
 #else
-#define REF_ASSERT(condition, message) do { } while (0)
 #define REF_DEBUG_PRINT(...) do { } while (0)
 #endif
 
@@ -548,9 +547,13 @@ void* ref_realloc(void* ptr, size_t new_size) {
         return new_ptr;
     }
     struct _refdata* old_refdata = (struct _refdata*) ptr - 1;
+    size_t old_size = old_refdata->size;
     _ref_remove_from_list(ptr); // Remove the old reference from the list of valid references
     void* new_ptr = realloc(old_refdata, sizeof(struct _refdata) + new_size);
     REF_ASSERT(new_ptr, "Memory reallocation failed in ref_realloc");
+    if (new_size > old_size) {
+        memset((char*)new_ptr + sizeof(struct _refdata) + old_size, 0, new_size - old_size); // Zero-initialize the new memory if the size increased
+    }
     struct _refdata* new_refdata = (struct _refdata*) new_ptr;
     atomic_init(&new_refdata->refcount, 1); // Reset the refcount to 1 for the new allocation
     new_refdata->size = new_size;

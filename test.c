@@ -16,8 +16,8 @@ int* get_some_value(void) {
 }
 
 int main(void) {
-    autoreleasepool(
-        int* autorelease test = ref_malloc(sizeof(int));
+    ref_autoreleasepool(
+        int* test = ref_malloc(sizeof(int));
         *test = 100;
         printf("Value of test: %d\n", *test);
     );
